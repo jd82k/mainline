@@ -1419,6 +1419,38 @@ mod tests {
     }
 
     #[test]
+    fn query_keeps_a_limited_number_of_candidates() {
+        let mut rpc = Rpc::new(config::Config {
+            bootstrap: Some(vec![]),
+            bind_address: Some(Ipv4Addr::LOCALHOST),
+            ..Default::default()
+        })
+        .unwrap();
+        let target = Id::from([0; 20]);
+        rpc.get(
+            GetRequestSpecific::FindNode(FindNodeRequestArguments { target }),
+            None,
+        );
+        let query = rpc.iterative_queries.get_mut(&target).unwrap();
+
+        // Every other node is closer than all before, the rest is farther away.
+        for i in 0..2000_u32 {
+            let distance = if i % 2 == 0 { 10_000 - i } else { 10_000 + i };
+            let mut id = [0; 20];
+            id[..4].copy_from_slice(&distance.to_be_bytes());
+            let address = SocketAddrV4::new(Ipv4Addr::from_bits((127 << 24) + i + 2), 1);
+            query.add_candidate(Node::new(Id::from(id), address));
+        }
+
+        let nodes = query.closest().nodes();
+        assert_eq!(nodes.len(), 200);
+        for (i, node) in nodes.iter().enumerate() {
+            let distance = 10_000 - 1998 + 2 * i as u32;
+            assert_eq!(node.id().as_bytes()[..4], distance.to_be_bytes());
+        }
+    }
+
+    #[test]
     fn client_only_never_switches_to_server_mode() {
         for client_only in [false, true] {
             let mut rpc = Rpc::new(config::Config {
