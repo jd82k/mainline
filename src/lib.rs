@@ -26,7 +26,7 @@ pub use rpc::{
     messages::{MessageType, PutRequestSpecific, RequestSpecific},
     server::{RequestFilter, ServerSettings, MAX_INFO_HASHES, MAX_PEERS, MAX_VALUES},
     ClosestNodes, DhtSocket, GetMutableOutcome, PutOutcome, DEFAULT_BOOTSTRAP_NODES,
-    DEFAULT_REQUEST_TIMEOUT,
+    DEFAULT_QUERY_TIMEOUT, DEFAULT_REQUEST_TIMEOUT,
 };
 
 pub use ed25519_dalek::SigningKey;

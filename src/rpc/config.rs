@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use super::{DhtSocket, ServerSettings, DEFAULT_REQUEST_TIMEOUT};
+use super::{DhtSocket, ServerSettings, DEFAULT_QUERY_TIMEOUT, DEFAULT_REQUEST_TIMEOUT};
 
 #[derive(Debug, Clone)]
 /// Dht Configurations
@@ -44,6 +44,10 @@ pub struct Config {
     ///
     /// Defaults to false, because local test networks need such addresses.
     pub public_nodes_only: bool,
+    /// How long a query may take in total.
+    ///
+    /// Defaults to [DEFAULT_QUERY_TIMEOUT]
+    pub query_timeout: Duration,
     /// Socket to use instead of opening one. [Self::port] and [Self::bind_address] are ignored
     /// then.
     ///
@@ -62,6 +66,7 @@ impl Default for Config {
             public_ip: None,
             bind_address: None,
             public_nodes_only: false,
+            query_timeout: DEFAULT_QUERY_TIMEOUT,
             socket: None,
         }
     }
