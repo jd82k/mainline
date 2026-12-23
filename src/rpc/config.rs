@@ -40,6 +40,10 @@ pub struct Config {
     ///
     /// Defaults to 0.0.0.0 (all interfaces)
     pub bind_address: Option<Ipv4Addr>,
+    /// Whether to ignore addresses in responses that do not belong to the public internet.
+    ///
+    /// Defaults to false, because local test networks need such addresses.
+    pub public_nodes_only: bool,
     /// Socket to use instead of opening one. [Self::port] and [Self::bind_address] are ignored
     /// then.
     ///
@@ -57,6 +61,7 @@ impl Default for Config {
             server_mode: false,
             public_ip: None,
             bind_address: None,
+            public_nodes_only: false,
             socket: None,
         }
     }

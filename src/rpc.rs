@@ -20,11 +20,11 @@ use iterative_query::IterativeQuery;
 use put_query::PutQuery;
 
 use crate::common::{
-    validate_immutable, ErrorSpecific, FindNodeRequestArguments, GetImmutableResponseArguments,
-    GetMutableResponseArguments, GetPeersResponseArguments, GetValueRequestArguments, Id, Message,
-    MessageType, MutableItem, NoMoreRecentValueResponseArguments, NoValuesResponseArguments, Node,
-    PutRequestSpecific, RequestSpecific, RequestTypeSpecific, ResponseSpecific, RoutingTable,
-    MAX_BUCKET_SIZE_K,
+    is_public, validate_immutable, ErrorSpecific, FindNodeRequestArguments,
+    GetImmutableResponseArguments, GetMutableResponseArguments, GetPeersResponseArguments,
+    GetValueRequestArguments, Id, Message, MessageType, MutableItem,
+    NoMoreRecentValueResponseArguments, NoValuesResponseArguments, Node, PutRequestSpecific,
+    RequestSpecific, RequestTypeSpecific, ResponseSpecific, RoutingTable, MAX_BUCKET_SIZE_K,
 };
 use server::Server;
 
@@ -96,6 +96,8 @@ pub struct Rpc {
 
     server: Server,
 
+    public_nodes_only: bool,
+
     public_address: Option<SocketAddrV4>,
     firewalled: bool,
 }
@@ -144,6 +146,8 @@ impl Rpc {
             subnets_sum: 20,
 
             server: Server::new(config.server_settings),
+
+            public_nodes_only: config.public_nodes_only,
 
             public_address: None,
             firewalled: true,
@@ -595,7 +599,9 @@ impl Rpc {
 
             if let Some(nodes) = message.get_closer_nodes() {
                 for node in nodes {
-                    query.add_candidate(node.clone());
+                    if !self.public_nodes_only || is_public(&node.address()) {
+                        query.add_candidate(node.clone());
+                    }
                 }
             }
 
@@ -604,7 +610,9 @@ impl Rpc {
             }
 
             if let Some(proposed_ip) = message.requester_ip {
-                query.add_address_vote(proposed_ip);
+                if !self.public_nodes_only || is_public(&proposed_ip) {
+                    query.add_address_vote(proposed_ip);
+                }
             }
 
             let target = query.target();
@@ -1257,5 +1265,58 @@ mod tests {
         assert_eq!(outcome.invalid_responses, 1);
         assert_eq!(outcome.responded(), 1);
         assert_eq!(outcome.timed_out(), 0);
+    }
+
+    #[test]
+    fn public_nodes_only_ignores_private_addresses() {
+        for public_nodes_only in [false, true] {
+            let mut rpc = Rpc::new(config::Config {
+                bootstrap: Some(vec![]),
+                bind_address: Some(Ipv4Addr::LOCALHOST),
+                public_nodes_only,
+                ..Default::default()
+            })
+            .unwrap();
+
+            let target = Id::random();
+            let responder = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 42_000);
+            rpc.get(
+                GetRequestSpecific::FindNode(FindNodeRequestArguments { target }),
+                Some(&[responder]),
+            );
+
+            let private = SocketAddrV4::new([10, 0, 0, 1].into(), 6881);
+            let public = SocketAddrV4::new([1, 1, 1, 1].into(), 6881);
+            rpc.handle_response(
+                responder,
+                Message {
+                    transaction_id: 0,
+                    message_type: MessageType::Response(ResponseSpecific::FindNode(
+                        FindNodeResponseArguments {
+                            responder_id: Id::random(),
+                            nodes: [private, public]
+                                .map(|address| Node::new(Id::random(), address))
+                                .into(),
+                        },
+                    )),
+                    version: None,
+                    read_only: false,
+                    requester_ip: Some(private),
+                },
+            );
+
+            let query = rpc.iterative_queries.get(&target).unwrap();
+            let mut candidates: Vec<_> =
+                query.closest().nodes().iter().map(Node::address).collect();
+            candidates.sort();
+
+            if public_nodes_only {
+                assert_eq!(candidates, [public]);
+                assert_eq!(query.best_address(), None);
+            } else {
+                assert_eq!(candidates, [public, private]);
+                assert_eq!(query.best_address(), Some(private));
+            }
+        }
     }
 }
