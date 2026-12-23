@@ -48,6 +48,10 @@ pub struct Config {
     ///
     /// Defaults to [DEFAULT_QUERY_TIMEOUT]
     pub query_timeout: Duration,
+    /// Whether to stay in client mode even if this node is publicly accessible.
+    ///
+    /// Defaults to false where it will run in [Adaptive mode](https://github.com/pubky/mainline?tab=readme-ov-file#adaptive-mode).
+    pub client_only: bool,
     /// Socket to use instead of opening one. [Self::port] and [Self::bind_address] are ignored
     /// then.
     ///
@@ -67,6 +71,7 @@ impl Default for Config {
             bind_address: None,
             public_nodes_only: false,
             query_timeout: DEFAULT_QUERY_TIMEOUT,
+            client_only: false,
             socket: None,
         }
     }
