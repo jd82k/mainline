@@ -40,7 +40,7 @@ pub struct Config {
     ///
     /// Defaults to 0.0.0.0 (all interfaces)
     pub bind_address: Option<Ipv4Addr>,
-    /// Whether to ignore addresses in responses that do not belong to the public internet.
+    /// Whether to ignore nodes whose addresses do not belong to the public internet.
     ///
     /// Defaults to false, because local test networks need such addresses.
     pub public_nodes_only: bool,

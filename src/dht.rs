@@ -136,13 +136,14 @@ impl DhtBuilder {
         self
     }
 
-    /// Ignore addresses in responses that do not belong to the public internet.
+    /// Ignore nodes whose addresses do not belong to the public internet.
     ///
     /// Otherwise any node can make this one send packets into its own local network, and can keep
     /// it from finding a value: nodes with private addresses count as [secure](Node::is_secure),
     /// so twenty made up ones take the place of all real nodes close to the target.
     ///
-    /// Do not use it in a local test network. Bootstrapping nodes are not checked.
+    /// This includes the bootstrapping nodes, because a DNS server may lie about their names. Do
+    /// not use it in a local test network.
     pub fn public_nodes_only(&mut self) -> &mut Self {
         self.0.public_nodes_only = true;
 

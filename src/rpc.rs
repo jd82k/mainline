@@ -128,13 +128,17 @@ impl Rpc {
 
         let socket = KrpcSocket::new(&config)?;
 
-        let (bootstrap, bootstrap_names): (_, &[_]) = match config.bootstrap {
+        let (mut bootstrap, bootstrap_names): (_, &[_]) = match config.bootstrap {
             Some(bootstrap) => (bootstrap, &[]),
             None => (
                 to_socket_address(&DEFAULT_BOOTSTRAP_NODES),
                 &DEFAULT_BOOTSTRAP_NODES,
             ),
         };
+
+        if config.public_nodes_only {
+            bootstrap.retain(is_public);
+        }
 
         Ok(Rpc {
             bootstrap: bootstrap.into(),
@@ -897,7 +901,11 @@ impl Rpc {
             && !self.bootstrap_names.is_empty()
             && self.last_bootstrap_lookup.elapsed() >= BOOTSTRAP_LOOKUP_INTERVAL
         {
-            self.bootstrap = to_socket_address(self.bootstrap_names).into();
+            let mut bootstrap = to_socket_address(self.bootstrap_names);
+            if self.public_nodes_only {
+                bootstrap.retain(is_public);
+            }
+            self.bootstrap = bootstrap.into();
             self.last_bootstrap_lookup = Instant::now();
         }
 
@@ -1299,12 +1307,16 @@ mod tests {
     fn public_nodes_only_ignores_private_addresses() {
         for public_nodes_only in [false, true] {
             let mut rpc = Rpc::new(config::Config {
-                bootstrap: Some(vec![]),
+                // A DNS server may lie about the names of the bootstrapping nodes.
+                bootstrap: Some(vec!["192.168.1.1:6881".parse().unwrap()]),
                 bind_address: Some(Ipv4Addr::LOCALHOST),
                 public_nodes_only,
                 ..Default::default()
             })
             .unwrap();
+
+            assert_eq!(rpc.bootstrap.is_empty(), public_nodes_only);
+            rpc.bootstrap = [].into();
 
             let target = Id::random();
             let responder = SocketAddrV4::new(Ipv4Addr::LOCALHOST, 42_000);
