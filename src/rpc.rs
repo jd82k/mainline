@@ -1273,11 +1273,12 @@ mod tests {
             }),
             Some(&[responder]),
         );
+        let transaction_id = rpc.iterative_queries[&target].query_requests()[0];
 
         let response = rpc.handle_response(
             responder,
             Message {
-                transaction_id: 0,
+                transaction_id,
                 message_type: MessageType::Response(ResponseSpecific::FindNode(
                     FindNodeResponseArguments {
                         responder_id: Id::random(),
@@ -1324,13 +1325,14 @@ mod tests {
                 GetRequestSpecific::FindNode(FindNodeRequestArguments { target }),
                 Some(&[responder]),
             );
+            let transaction_id = rpc.iterative_queries[&target].query_requests()[0];
 
             let private = SocketAddrV4::new([10, 0, 0, 1].into(), 6881);
             let public = SocketAddrV4::new([1, 1, 1, 1].into(), 6881);
             rpc.handle_response(
                 responder,
                 Message {
-                    transaction_id: 0,
+                    transaction_id,
                     message_type: MessageType::Response(ResponseSpecific::FindNode(
                         FindNodeResponseArguments {
                             responder_id: Id::random(),
