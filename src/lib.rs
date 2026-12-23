@@ -43,3 +43,9 @@ pub mod errors {
     pub use super::common::DecodeIdError;
     pub use super::common::MutableError;
 }
+
+/// Parses a packet the way a node does with everything it receives. Only for fuzzing.
+#[doc(hidden)]
+pub fn parse_packet(packet: &[u8]) -> bool {
+    common::Message::from_bytes(packet).is_ok_and(|message| message.to_bytes().is_ok())
+}
