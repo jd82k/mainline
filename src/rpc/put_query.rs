@@ -185,13 +185,14 @@ impl PutQuery {
     }
 
     fn most_common_error(&self) -> Option<(usize, PutError)> {
-        self.errors
-            .first()
-            .and_then(|(count, error)| match error.code {
-                301 => Some((*count, PutError::from(ConcurrencyError::CasFailed))),
-                302 => Some((*count, PutError::from(ConcurrencyError::NotMostRecent))),
-                _ => None,
-            })
+        self.errors.first().map(|(count, error)| {
+            let error = match error.code {
+                301 => ConcurrencyError::CasFailed.into(),
+                302 => ConcurrencyError::NotMostRecent.into(),
+                _ => PutQueryError::ErrorResponse(error.clone()).into(),
+            };
+            (*count, error)
+        })
     }
 }
 
@@ -277,7 +278,7 @@ mod tests {
         Id, MutableItem, Node, SigningKey,
     };
 
-    use super::{ConcurrencyError, PutError, PutQuery, MAX_NODES};
+    use super::{ConcurrencyError, PutError, PutQuery, PutQueryError, MAX_NODES};
     use crate::common::ErrorSpecific;
     use crate::rpc::socket::KrpcSocket;
 
@@ -304,6 +305,27 @@ mod tests {
         assert!(matches!(
             query.poll_completion(&socket),
             Err(PutError::Concurrency(ConcurrencyError::CasFailed))
+        ));
+    }
+
+    #[test]
+    fn other_errors_are_not_a_timeout() {
+        let signer = SigningKey::from_bytes(&[7; 32]);
+        let item = MutableItem::new(signer, b"value", 1, None);
+        let request =
+            PutRequestSpecific::PutMutable(PutMutableRequestArguments::from(item.clone(), None));
+        let mut query = PutQuery::new(*item.target(), request, None);
+        query.inflight_requests = vec![1];
+        query.error(ErrorSpecific {
+            code: 203,
+            description: "bad token".to_string(),
+        });
+
+        let socket = KrpcSocket::client().unwrap();
+
+        assert!(matches!(
+            query.poll_completion(&socket),
+            Err(PutError::Query(PutQueryError::ErrorResponse(error))) if error.code == 203
         ));
     }
 
